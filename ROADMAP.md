@@ -179,7 +179,22 @@ StatefulSet. It reads nothing but Deployments, StatefulSets, Rollouts and Pods.
   environment, so it needs a label only the platform can set.
 - **Kyverno webhook probe** — the operator reads the Policy's own status back (done), but
   a Kyverno whose admission webhook is down can still report the Policy Ready. Probing the
-  webhook is the remaining gap.
+  webhook is the remaining gap. Plan, in three PRs:
+  1. A pure function `webhookReadiness` that takes a `ValidatingWebhookConfiguration` and the
+     EndpointSlices of the Service it points at and returns ready, no-endpoints, missing or
+     unreadable, with unit tests. Not wired in.
+  2. Wire it into `reconcileAdmissionPolicy`: flags `-kyverno-webhook-config` and
+     `-kyverno-namespace`, RBAC (`get;list;watch` on `validatingwebhookconfigurations` and
+     `endpointslices`), a new reason `KyvernoWebhookUnavailable` on `AdmissionPolicyReady`,
+     and a re-check timer because those objects are not watched.
+  3. kind e2e: scale the Kyverno admission controller to 0 and expect the condition to flip.
+  What was checked in Kyverno v1.13.4 (the version the e2e pins): the install manifest ships
+  no webhook configurations, Kyverno creates them at runtime. The names come from
+  `pkg/config/config.go`: `kyverno-resource-validating-webhook-cfg` for resource admission.
+  The install manifest defines the Service `kyverno-svc` in namespace `kyverno`, port 443.
+  Not yet checked: that those two names hold on a live cluster (PR 3 checks it), and how the
+  probe should read a webhook whose `failurePolicy` is `Ignore` (pods are admitted while it is
+  down, so "down" is a lower severity than with `Fail`).
 
 ## Non-goals (for now)
 
