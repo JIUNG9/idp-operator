@@ -182,7 +182,7 @@ StatefulSet. It reads nothing but Deployments, StatefulSets, Rollouts and Pods.
   webhook is the remaining gap. Plan, in three PRs:
   1. A pure function `webhookReadiness` that takes a `ValidatingWebhookConfiguration` and the
      EndpointSlices of the Service it points at and returns ready, no-endpoints, missing or
-     unreadable, with unit tests. Not wired in.
+     unreadable, with unit tests. Done (`internal/controller/webhook_probe.go`), not wired in.
   2. Wire it into `reconcileAdmissionPolicy`: flags `-kyverno-webhook-config` and
      `-kyverno-namespace`, RBAC (`get;list;watch` on `validatingwebhookconfigurations` and
      `endpointslices`), a new reason `KyvernoWebhookUnavailable` on `AdmissionPolicyReady`,
