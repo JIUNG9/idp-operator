@@ -25,6 +25,12 @@ rules:
   - get
   - list
 - apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - validatingwebhookconfigurations
+  verbs:
+  - get
+- apiGroups:
   - apps
   resources:
   - deployments
@@ -51,6 +57,12 @@ rules:
   - rollouts
   verbs:
   - get
+  - list
+- apiGroups:
+  - discovery.k8s.io
+  resources:
+  - endpointslices
+  verbs:
   - list
 - apiGroups:
   - idp.jiung9.github.io

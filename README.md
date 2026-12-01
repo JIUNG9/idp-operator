@@ -157,6 +157,8 @@ spec fields:
 | `-verify-image-references` | Image globs verification applies to (default `*`) |
 | `-require-image-digests` | Reject images referenced by tag. Off by default; see below |
 | `-allowed-projects` | ArgoCD AppProjects a `ServiceDeployment` may name in `spec.gitops.project`. Unset rejects every `ServiceDeployment`; see [Allowed ArgoCD projects](#allowed-argocd-projects) |
+| `-kyverno-webhook-config` | Name of Kyverno's `ValidatingWebhookConfiguration` (`kyverno-resource-validating-webhook-cfg` on Kyverno v1.13). When set, `AdmissionPolicyReady` goes `False/KyvernoWebhookUnavailable` if a webhook's Service has no ready endpoint or the configuration does not exist. Off by default; see [What this operator does not check](#what-this-operator-does-not-check) |
+| `-kyverno-namespace` | Namespace of Kyverno's admission Service (default `kyverno`), where its EndpointSlices are listed. Used only with `-kyverno-webhook-config`. Must be a DNS-1123 label |
 | `-argocd-namespace` | Namespace the ArgoCD Applications are written to (default `argocd`) |
 | `-namespace-environments` | `namespace=environment` pairs (`prod`, `staging`, `dev`) that override `spec.environment` for objects in a listed namespace; see the `spec.environment` note below |
 | `-prometheus-url` | Where to read error budgets from. **Empty means delivery is not budget-gated at all** |
@@ -202,13 +204,22 @@ dependency loses access to it.
 
 ## What this operator does not check
 
-- **Kyverno's admission webhook.** The operator writes the Policy and reads
-  Kyverno's own status on it back (`status.conditions[type=Ready]`, else
-  `status.ready`). A policy Kyverno reports as not ready sets
-  `AdmissionPolicyReady=False/KyvernoPolicyNotReady` and `Ready=False`. A policy with no
-  status yet reads true and the message says Kyverno has not reported. Whether the
-  admission webhook is reachable and enforcing is not probed: a Kyverno whose webhook is
-  down can still admit privileged pods while the Policy status reads Ready.
+- **Kyverno's admission webhook, unless you set `-kyverno-webhook-config`.** The operator
+  writes the Policy and reads Kyverno's own status on it back
+  (`status.conditions[type=Ready]`, else `status.ready`). A policy Kyverno reports as not
+  ready sets `AdmissionPolicyReady=False/KyvernoPolicyNotReady` and `Ready=False`. A policy
+  with no status yet reads true and the message says Kyverno has not reported. By default
+  the webhook itself is not probed: a Kyverno whose webhook is down can still admit
+  privileged pods while the Policy status reads Ready. With `-kyverno-webhook-config` set,
+  each reconcile (and a re-check every minute, because neither object is watched) reads that
+  `ValidatingWebhookConfiguration` and the EndpointSlices in `-kyverno-namespace`. A webhook
+  whose Service has no ready endpoint, or a configuration that does not exist, sets
+  `AdmissionPolicyReady=False/KyvernoWebhookUnavailable` and `Ready=False`. The message says
+  whether the webhook's `failurePolicy` is `Fail` (covered pods are rejected) or `Ignore`
+  (pods are admitted without the policy). A webhook that uses a URL instead of a Service,
+  or an API read that fails (missing RBAC, API error), is not judged: the condition stays
+  true and the message says the webhook was not probed. Not verified against a live Kyverno
+  yet; the kind e2e for this is the next roadmap step.
 - **`spec.environment` is a declaration unless you map the namespace.** By default a team
   that can edit its own `ServiceDeployment` can relabel a production service as `dev` and win
   back automated delivery in the 0–25% band. Start the operator with

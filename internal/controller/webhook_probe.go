@@ -1,10 +1,14 @@
 package controller
 
 import (
+	"context"
 	"fmt"
 
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // WebhookState is what webhookReadiness concludes about an admission webhook.
@@ -80,4 +84,41 @@ func hasReadyEndpoint(namespace, service string, slices []discoveryv1.EndpointSl
 		}
 	}
 	return false
+}
+
+// probeKyvernoWebhook reads the configured ValidatingWebhookConfiguration and
+// the EndpointSlices in the Kyverno namespace, uncached, and judges them with
+// webhookReadiness. A configuration that does not exist is a result (Missing);
+// any other read error is returned and says nothing about Kyverno.
+func (r *ServiceDeploymentReconciler) probeKyvernoWebhook(ctx context.Context) (WebhookReadiness, error) {
+	var vwc *admissionregistrationv1.ValidatingWebhookConfiguration
+	got := &admissionregistrationv1.ValidatingWebhookConfiguration{}
+	switch err := r.reader().Get(ctx, types.NamespacedName{Name: r.KyvernoWebhookConfig}, got); {
+	case err == nil:
+		vwc = got
+	case !apierrors.IsNotFound(err):
+		return WebhookReadiness{}, fmt.Errorf("read ValidatingWebhookConfiguration %s: %w", r.KyvernoWebhookConfig, err)
+	}
+	if vwc == nil {
+		res := webhookReadiness(nil, nil)
+		res.Detail = fmt.Sprintf("ValidatingWebhookConfiguration %s not found (check -kyverno-webhook-config, or Kyverno has not created it yet)", r.KyvernoWebhookConfig)
+		return res, nil
+	}
+	var slices discoveryv1.EndpointSliceList
+	if err := r.reader().List(ctx, &slices, client.InNamespace(r.KyvernoNamespace)); err != nil {
+		return WebhookReadiness{}, fmt.Errorf("list EndpointSlices in %s: %w", r.KyvernoNamespace, err)
+	}
+	return webhookReadiness(vwc, slices.Items), nil
+}
+
+// webhookConsequence says what a down webhook means for pod admission.
+func webhookConsequence(w WebhookReadiness) string {
+	switch {
+	case w.State == WebhookMissing:
+		return "no admission webhook is registered, so the policy is not enforced"
+	case w.FailurePolicy == admissionregistrationv1.Ignore:
+		return "failurePolicy is Ignore, so pods are admitted without the policy until it returns"
+	default:
+		return "failurePolicy is Fail, so pods the policy covers are rejected until it returns"
+	}
 }
