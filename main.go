@@ -43,9 +43,11 @@ func main() {
 		enforceEgress = flag.Bool("enforce-egress", false, "turn spec.network.allowEgressTo into a NetworkPolicy that drops all other egress (same namespace and DNS stay open). A service that has not declared a dependency loses access to it, so have teams declare first. Needs a CNI that enforces NetworkPolicy")
 		dnsNamespace  = flag.String("dns-namespace", controller.DefaultDNSNamespace, "namespace where cluster DNS runs. Only used with -enforce-egress, whose policy admits port 53 to it; set it when DNS is not in kube-system (OpenShift: openshift-dns)")
 
-		allowedProjects = flag.String("allowed-projects", "", "comma-separated ArgoCD AppProjects a ServiceDeployment may name in spec.gitops.project. The operator writes Applications with its own privileges, so list only projects every team may use. Empty rejects every ServiceDeployment")
-		nsEnvironments  = flag.String("namespace-environments", "", "comma-separated namespace=environment pairs (prod, staging or dev). A ServiceDeployment in a listed namespace is gated as that environment whatever its spec.environment says, so a team cannot relabel prod as dev. Unlisted namespaces keep the spec value")
-		argocdNamespace = flag.String("argocd-namespace", controller.ArgoCDNamespace, "namespace where ArgoCD Applications are written")
+		allowedProjects      = flag.String("allowed-projects", "", "comma-separated ArgoCD AppProjects a ServiceDeployment may name in spec.gitops.project. The operator writes Applications with its own privileges, so list only projects every team may use. Empty rejects every ServiceDeployment")
+		nsEnvironments       = flag.String("namespace-environments", "", "comma-separated namespace=environment pairs (prod, staging or dev). A ServiceDeployment in a listed namespace is gated as that environment whatever its spec.environment says, so a team cannot relabel prod as dev. Unlisted namespaces keep the spec value")
+		kyvernoWebhookConfig = flag.String("kyverno-webhook-config", "", "name of Kyverno's ValidatingWebhookConfiguration, e.g. kyverno-resource-validating-webhook-cfg on Kyverno v1.13. When set, AdmissionPolicyReady goes False if the webhook's Service has no ready endpoint. Empty (default) does not probe the webhook")
+		kyvernoNamespace     = flag.String("kyverno-namespace", "kyverno", "namespace of Kyverno's admission Service, where its EndpointSlices are listed. Only used with -kyverno-webhook-config")
+		argocdNamespace      = flag.String("argocd-namespace", controller.ArgoCDNamespace, "namespace where ArgoCD Applications are written")
 
 		prometheusURL   = flag.String("prometheus-url", "", "Prometheus base URL for error-budget readings. Empty means delivery is not budget-gated at all")
 		burnQuery       = flag.String("burn-query", "", "Go template for the instant query returning a service's error ratio; {{.Namespace}}, {{.Name}} and {{.Window}} are substituted. Defaults to an http_requests_total query")
@@ -134,6 +136,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if errs := validation.IsDNS1123Label(*kyvernoNamespace); len(errs) > 0 {
+		setupLog.Error(nil, "invalid -kyverno-namespace", "value", *kyvernoNamespace, "reason", strings.Join(errs, "; "))
+		os.Exit(1)
+	}
+
 	namespaceEnvironments, err := controller.ParseNamespaceEnvironments(*nsEnvironments)
 	if err != nil {
 		setupLog.Error(err, "invalid -namespace-environments")
@@ -187,6 +194,8 @@ func main() {
 		Policy:                policyConfig,
 		BurnSource:            burnSource,
 		ReevaluationInterval:  *reevalInterval,
+		KyvernoWebhookConfig:  *kyvernoWebhookConfig,
+		KyvernoNamespace:      *kyvernoNamespace,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ServiceDeployment")
 		os.Exit(1)

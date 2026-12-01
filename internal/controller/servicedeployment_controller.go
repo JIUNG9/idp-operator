@@ -55,6 +55,11 @@ const (
 	// installed, so this is the only way back.
 	EnvironmentalRetryInterval = 5 * time.Minute
 
+	// WebhookRecheckInterval is how often the Kyverno webhook probe runs
+	// again. The webhook configuration and its EndpointSlices are not
+	// watched, so a Kyverno that goes down or comes back is seen on this timer.
+	WebhookRecheckInterval = time.Minute
+
 	// BudgetReevaluationInterval is how often a budget-gated service is
 	// looked at again. A budget reading has a shelf life; nothing else in
 	// the watch set changes when a service starts burning.
@@ -123,6 +128,11 @@ type ServiceDeploymentReconciler struct {
 	// ReevaluationInterval is how stale a budget reading may get before it
 	// is taken again. Zero means BudgetReevaluationInterval.
 	ReevaluationInterval time.Duration
+	// KyvernoWebhookConfig is the name of Kyverno's ValidatingWebhookConfiguration.
+	// Empty turns the admission-webhook probe off. KyvernoNamespace is where
+	// Kyverno's admission Service runs; its EndpointSlices are listed there.
+	KyvernoWebhookConfig string
+	KyvernoNamespace     string
 	// AllowedProjects lists the ArgoCD AppProjects a ServiceDeployment may
 	// name. The operator writes Applications with its own privileges, so a
 	// team that could name any project could deploy with the permissions of
@@ -316,6 +326,8 @@ func (c *components) all() []metav1.Condition {
 // +kubebuilder:rbac:groups=networking.k8s.io,resources=networkpolicies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=kyverno.io,resources=policies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=argoproj.io,resources=applications,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingwebhookconfigurations,verbs=get
+// +kubebuilder:rbac:groups=discovery.k8s.io,resources=endpointslices,verbs=list
 
 func (r *ServiceDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
@@ -838,8 +850,27 @@ func (r *ServiceDeploymentReconciler) reconcileAdmissionPolicy(ctx context.Conte
 			"Kyverno reports the policy not ready: "+detail+"; privileged pods may be admitted until it is")
 		return nil
 	}
+	webhookNote := "the operator does not probe Kyverno's admission webhook"
+	if r.KyvernoWebhookConfig != "" {
+		// Neither object is watched, so look again on a timer.
+		c.requeue(WebhookRecheckInterval)
+		probe, err := r.probeKyvernoWebhook(ctx)
+		switch {
+		case err != nil:
+			// A failed read says nothing about Kyverno, so it does not degrade.
+			webhookNote = "admission webhook not probed: " + err.Error()
+		case probe.State == WebhookReady:
+			webhookNote = "admission webhook " + r.KyvernoWebhookConfig + " has ready endpoints"
+		case probe.State == WebhookUnreadable:
+			webhookNote = "admission webhook not probed: " + probe.Detail
+		default:
+			c.degrade(CondAdmissionPolicyReady, "KyvernoWebhookUnavailable",
+				"Kyverno's admission webhook is not serving: "+probe.Detail+"; "+webhookConsequence(probe))
+			return nil
+		}
+	}
 	message := "policy accepted, declaring " + strings.Join(KyvernoRuleNames(r.Policy), ", ") +
-		" (" + detail + "; the operator does not probe Kyverno's admission webhook)"
+		" (" + detail + "; " + webhookNote + ")"
 	if !r.Policy.ImageVerificationConfigured() {
 		message += "; image signatures are NOT verified (no signing identity configured on the operator)"
 	} else if !r.Policy.RequireImageDigests {
