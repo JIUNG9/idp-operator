@@ -3,7 +3,7 @@
 # End-to-end test on a throwaway kind cluster.
 #
 # This is the README quickstart, executed. It is also the only place that
-# proves two things envtest cannot:
+# proves three things envtest cannot:
 #
 #   1. The Kyverno baseline actually REJECTS a privileged pod. envtest runs an
 #      API server with no admission webhooks, so there it can only be shown to
@@ -11,7 +11,7 @@
 #   2. The label contract holds end to end — a workload carrying
 #      app.kubernetes.io/name is genuinely selected by the PodDisruptionBudget
 #      the operator provisioned for it.
-#
+
 #   3. The Kyverno webhook probe flips AdmissionPolicyReady when the admission
 #      controller has no pod, and flips it back when the pod returns.
 #
