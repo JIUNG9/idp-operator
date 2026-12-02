@@ -11,7 +11,6 @@
 #   2. The label contract holds end to end — a workload carrying
 #      app.kubernetes.io/name is genuinely selected by the PodDisruptionBudget
 #      the operator provisioned for it.
-
 #   3. The Kyverno webhook probe flips AdmissionPolicyReady when the admission
 #      controller has no pod, and flips it back when the pod returns.
 #
