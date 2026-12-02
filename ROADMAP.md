@@ -192,11 +192,13 @@ StatefulSet. It reads nothing but Deployments, StatefulSets, Rollouts and Pods.
      the role is a ClusterRole), read uncached so no informer is started. `failurePolicy:
      Ignore` and `Fail` both degrade; the message tells them apart.
   3. kind e2e: scale the Kyverno admission controller to 0 and expect the condition to flip.
+     Done (`test/e2e/e2e.sh`): the condition reads `True`, flips to `False/KyvernoWebhookUnavailable`
+     with the controller at 0, and returns to `True` when it is scaled back to 1.
   What was checked in Kyverno v1.13.4 (the version the e2e pins): the install manifest ships
   no webhook configurations, Kyverno creates them at runtime. The names come from
   `pkg/config/config.go`: `kyverno-resource-validating-webhook-cfg` for resource admission.
   The install manifest defines the Service `kyverno-svc` in namespace `kyverno`, port 443.
-  Not yet checked: that those two names hold on a live cluster (PR 3 checks it).
+  Checked on a live kind cluster on 2026-12-02 (PR 3): both names hold on v1.13.4.
 
 ## Non-goals (for now)
 
