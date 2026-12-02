@@ -12,6 +12,9 @@
 #      app.kubernetes.io/name is genuinely selected by the PodDisruptionBudget
 #      the operator provisioned for it.
 #
+#   3. The Kyverno webhook probe flips AdmissionPolicyReady when the admission
+#      controller has no pod, and flips it back when the pod returns.
+#
 # Everything it creates lives in one kind cluster that is deleted on exit.
 set -euo pipefail
 
@@ -226,5 +229,52 @@ retry_until 60 "1" $KUBECTL get poddisruptionbudget orders-api -n orders-api \
   -o jsonpath='{.status.currentHealthy}' \
   || fail "PDB selected no pods; the label contract is broken"
 ok "PDB selects the labelled workload"
+
+# --- the Kyverno webhook probe ------------------------------------------------
+# The two names below come from Kyverno v1.13.4's source and install manifest
+# (ROADMAP, "Kyverno webhook probe"). This is the first run against a live
+# cluster, so a wrong name fails here: the first check expects Ready, and a
+# missing configuration would already read KyvernoWebhookUnavailable.
+log "checking the Kyverno webhook probe"
+WEBHOOK_CFG="${WEBHOOK_CFG:-kyverno-resource-validating-webhook-cfg}"
+$KUBECTL get validatingwebhookconfiguration "$WEBHOOK_CFG" >/dev/null \
+  || fail "Kyverno has no ValidatingWebhookConfiguration named ${WEBHOOK_CFG}"
+ok "webhook configuration ${WEBHOOK_CFG} exists"
+
+$KUBECTL -n kyverno get service kyverno-svc >/dev/null \
+  || fail "Kyverno has no Service kyverno-svc in namespace kyverno"
+ok "service kyverno-svc exists"
+
+# The probe is off by default, so turn it on the way a platform team would.
+$KUBECTL -n idp-system patch deploy/idp-operator --type=json -p \
+  "[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"-kyverno-webhook-config=${WEBHOOK_CFG}\"},
+    {\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"-kyverno-namespace=kyverno\"}]"
+$KUBECTL -n idp-system rollout status deploy/idp-operator --timeout=180s
+
+admission_condition() {  # admission_condition <status|reason>
+  $KUBECTL get servicedeployment orders-api -n idp-system \
+    -o "jsonpath={.status.conditions[?(@.type==\"AdmissionPolicyReady\")].$1}"
+}
+
+retry_until 120 "True" admission_condition status \
+  || fail "AdmissionPolicyReady is not True with Kyverno up; the webhook names may be wrong"
+ok "AdmissionPolicyReady is True while the admission controller runs"
+
+# Kyverno's own Deployment is the only thing that backs the webhook Service.
+# Scaling it to 0 leaves the webhook configuration in place with no endpoint,
+# which is the case the Policy status alone cannot show.
+log "scaling the Kyverno admission controller to 0"
+$KUBECTL -n kyverno scale deploy/kyverno-admission-controller --replicas=0
+# The probe re-checks every minute, so allow a little more than that.
+retry_until 150 "KyvernoWebhookUnavailable" admission_condition reason \
+  || fail "AdmissionPolicyReady did not report KyvernoWebhookUnavailable with no admission pod"
+ok "no admission pod: AdmissionPolicyReady is $(admission_condition status)/KyvernoWebhookUnavailable"
+
+log "scaling the Kyverno admission controller back to 1"
+$KUBECTL -n kyverno scale deploy/kyverno-admission-controller --replicas=1
+$KUBECTL -n kyverno rollout status deploy/kyverno-admission-controller --timeout=300s
+retry_until 150 "True" admission_condition status \
+  || fail "AdmissionPolicyReady did not recover after Kyverno came back"
+ok "admission pod back: AdmissionPolicyReady is True again"
 
 log "all e2e checks passed"
