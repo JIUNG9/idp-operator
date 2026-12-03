@@ -177,6 +177,26 @@ StatefulSet. It reads nothing but Deployments, StatefulSets, Rollouts and Pods.
   name to an environment and overrides `spec.environment` (done). Mapping by a namespace
   label is not implemented: a team that can label its own namespace could still pick its
   environment, so it needs a label only the platform can set.
+  Design note (no code until a label name is chosen):
+  - **Who can write a label.** Kubernetes RBAC grants `update` or `patch` on the whole
+    `namespaces` resource. It cannot restrict one label key. The built-in `admin`
+    ClusterRole gives `get`, `list` and `watch` on namespaces only, so a team bound to
+    `admin` inside its own namespace cannot relabel it. A team that holds cluster-wide
+    `patch` on namespaces (for example through a self-service namespace tool) can.
+  - **Proposed label.** A key under a prefix the platform team owns, for example
+    `idp.jiung9.github.io/environment` with the values `prod`, `staging` and `dev`. The
+    name is not chosen yet. The operator does not use it today.
+  - **Guard.** Without a guard, any holder of namespace `patch` can set the label. A
+    `ValidatingAdmissionPolicy` (or Kyverno policy) on `namespaces` would reject changes to
+    that key unless the caller is in a platform group. The operator's own service account
+    would be exempt only if it ever needs to write the label. It does not need to.
+  - **Operator RBAC.** `config/rbac/role.yaml` already grants `get` and `list` on
+    `namespaces`. Reading the label needs no new verb. A watch would be new, and the
+    existing 5-minute requeue already picks up a changed label.
+  - **Precedence.** `-namespace-environments` wins over the label, and the label wins over
+    `spec.environment`. An unmapped namespace keeps the spec value, as it does now.
+  - **Open decision for June.** Pick the label key, and decide whether the guard policy
+    ships in `config/` or in the docs only. Not verified on a live cluster.
 - **Kyverno webhook probe** — the operator reads the Policy's own status back (done), but
   a Kyverno whose admission webhook is down can still report the Policy Ready. Probing the
   webhook is the remaining gap. Plan, in three PRs:
