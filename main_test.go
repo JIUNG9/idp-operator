@@ -190,3 +190,25 @@ func flagNamesInReadmeTables(t *testing.T) map[string]bool {
 	}
 	return got
 }
+
+func TestValidateNamespaceList(t *testing.T) {
+	if err := validateNamespaceList("-x", []string{"argocd", "ingress-nginx"}); err != nil {
+		t.Fatalf("valid namespaces rejected: %v", err)
+	}
+	for _, bad := range []string{"Argo CD", "has_underscore", "-lead", strings.Repeat("a", 64)} {
+		if err := validateNamespaceList("-x", []string{"argocd", bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestValidateCIDRList(t *testing.T) {
+	if err := validateCIDRList("-x", []string{"10.0.0.0/8", "2001:db8::/32"}); err != nil {
+		t.Fatalf("valid CIDRs rejected: %v", err)
+	}
+	for _, bad := range []string{"10.0.0.0", "10.0.0.0/33", "not-a-cidr"} {
+		if err := validateCIDRList("-x", []string{bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

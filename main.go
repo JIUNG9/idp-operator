@@ -4,6 +4,8 @@ package main
 
 import (
 	"flag"
+	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -141,6 +143,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := validateNamespaceList("-argocd-namespace", []string{*argocdNamespace}); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+	if err := validateNamespaceList("-allow-ingress-from-namespaces", splitList(*ingressNamespaces)); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+	if err := validateCIDRList("-allow-ingress-from-cidrs", splitList(*ingressCIDRs)); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+
 	namespaceEnvironments, err := controller.ParseNamespaceEnvironments(*nsEnvironments)
 	if err != nil {
 		setupLog.Error(err, "invalid -namespace-environments")
@@ -243,4 +258,29 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// validateNamespaceList rejects a value that is not a namespace name. A bad
+// -argocd-namespace would fail every Application write, and a bad ingress
+// namespace would produce a NetworkPolicy selector the API server refuses.
+func validateNamespaceList(flagName string, namespaces []string) error {
+	for _, ns := range namespaces {
+		if errs := validation.IsDNS1123Label(ns); len(errs) > 0 {
+			return fmt.Errorf("%s: %q is not a namespace name: %s", flagName, ns, strings.Join(errs, "; "))
+		}
+	}
+	return nil
+}
+
+// validateCIDRList rejects a value net.ParseCIDR cannot read, such as an
+// address without a prefix length. The API server refuses a NetworkPolicy
+// with such an ipBlock, so without this every service would degrade on
+// NetworkPolicyReady instead of the operator failing at start.
+func validateCIDRList(flagName string, cidrs []string) error {
+	for _, c := range cidrs {
+		if _, _, err := net.ParseCIDR(c); err != nil {
+			return fmt.Errorf("%s: %q is not a CIDR such as 10.0.0.0/8: %w", flagName, c, err)
+		}
+	}
+	return nil
 }
