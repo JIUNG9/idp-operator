@@ -106,6 +106,11 @@ func main() {
 		}
 	}
 
+	if err := validateStaticBudget(*staticBudget); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+
 	// The burn source. Without one, nothing is budget-gated and the status
 	// says so on every service rather than implying a gate that isn't there.
 	var burnSource budget.Source
@@ -283,4 +288,15 @@ func validateCIDRList(flagName string, cidrs []string) error {
 		}
 	}
 	return nil
+}
+
+// validateStaticBudget accepts -1 (unset) or a fraction in [0,1]. Any other
+// value used to start the operator and then fail every budget read:
+// StaticSource.Remaining rejects values above 1, so every service failed
+// closed, and a value below 0 other than -1 was silently read as "unset".
+func validateStaticBudget(v float64) error {
+	if v == -1 || (v >= 0 && v <= 1) {
+		return nil
+	}
+	return fmt.Errorf("-static-budget: %v is outside [0,1]; leave it at -1 to turn it off", v)
 }

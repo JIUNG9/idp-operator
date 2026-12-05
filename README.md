@@ -165,7 +165,7 @@ spec fields:
 | `-burn-query` | Go template for the instant query returning a service's error ratio (`{{.Namespace}}`, `{{.Name}}`, `{{.Window}}`) |
 | `-burn-query-timeout` | How long one Prometheus query may take before the reading counts as no evidence and the gate fails closed (default 10s) |
 | `-budget-reevaluation-interval` | How stale a reading may get, and the pace of the anti-flapping rule (default 5m) |
-| `-static-budget` | A fixed budget fraction instead of Prometheus. Demos and testing only |
+| `-static-budget` | A fixed budget fraction in [0,1] instead of Prometheus; -1 turns it off. Anything else stops the operator at start. Demos and testing only |
 
 Process flags:
 
