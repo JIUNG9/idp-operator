@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -209,6 +210,19 @@ func TestValidateCIDRList(t *testing.T) {
 	for _, bad := range []string{"10.0.0.0", "10.0.0.0/33", "not-a-cidr"} {
 		if err := validateCIDRList("-x", []string{bad}); err == nil {
 			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestValidateStaticBudget(t *testing.T) {
+	for _, ok := range []float64{-1, 0, 0.5, 1} {
+		if err := validateStaticBudget(ok); err != nil {
+			t.Errorf("%v rejected: %v", ok, err)
+		}
+	}
+	for _, bad := range []float64{1.5, 50, -0.5, -2, math.NaN()} {
+		if err := validateStaticBudget(bad); err == nil {
+			t.Errorf("%v accepted", bad)
 		}
 	}
 }
