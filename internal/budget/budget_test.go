@@ -192,6 +192,26 @@ func TestNewPrometheusSourceValidatesUpFront(t *testing.T) {
 	}
 }
 
+func TestNewPrometheusSourceRejectsBadURLs(t *testing.T) {
+	for _, u := range []string{
+		"prometheus:9090",           // parses as scheme "prometheus", opaque "9090"
+		"localhost:9090",            // same
+		"prometheus.monitoring.svc", // no scheme
+		"ftp://prom:9090",
+		"http://",
+		"http:///path",
+	} {
+		if _, err := NewPrometheusSource(u, "", time.Second); err == nil {
+			t.Errorf("%q must fail at startup", u)
+		}
+	}
+	for _, u := range []string{"http://prom:9090", "https://prom.example/", "HTTP://prom"} {
+		if _, err := NewPrometheusSource(u, "", time.Second); err != nil {
+			t.Errorf("%q must be accepted: %v", u, err)
+		}
+	}
+}
+
 func TestPrometheusSourceRejectsImpossibleTarget(t *testing.T) {
 	src, _ := NewPrometheusSource("http://prom", "", time.Second)
 	if _, err := src.Remaining(context.Background(), Service{AvailabilityTarget: 100}); err == nil {
