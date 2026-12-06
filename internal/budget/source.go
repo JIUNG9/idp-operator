@@ -78,6 +78,13 @@ func NewPrometheusSource(baseURL, query string, timeout time.Duration) (*Prometh
 	if strings.TrimSpace(baseURL) == "" {
 		return nil, fmt.Errorf("prometheus base URL is empty")
 	}
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return nil, fmt.Errorf("prometheus base URL %q: %w", baseURL, err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("prometheus base URL %q must be http:// or https:// with a host, for example http://prometheus:9090", baseURL)
+	}
 	if query == "" {
 		query = DefaultBurnQuery
 	}
@@ -86,7 +93,7 @@ func NewPrometheusSource(baseURL, query string, timeout time.Duration) (*Prometh
 		return nil, fmt.Errorf("burn query template: %w", err)
 	}
 	return &PrometheusSource{
-		BaseURL: strings.TrimRight(baseURL, "/"),
+		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		Query:   tmpl,
 		Client:  &http.Client{Timeout: timeout},
 	}, nil
