@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -222,6 +223,19 @@ func TestValidateStaticBudget(t *testing.T) {
 	}
 	for _, bad := range []float64{1.5, 50, -0.5, -2, math.NaN()} {
 		if err := validateStaticBudget(bad); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
+	}
+}
+
+func TestValidatePositiveDuration(t *testing.T) {
+	for _, ok := range []time.Duration{time.Nanosecond, 10 * time.Second, time.Hour} {
+		if err := validatePositiveDuration("-x", ok); err != nil {
+			t.Errorf("%v rejected: %v", ok, err)
+		}
+	}
+	for _, bad := range []time.Duration{0, -time.Second} {
+		if err := validatePositiveDuration("-x", bad); err == nil {
 			t.Errorf("%v accepted", bad)
 		}
 	}
