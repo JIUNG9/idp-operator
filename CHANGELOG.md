@@ -5,6 +5,7 @@ and may still change.
 
 ## Unreleased
 
+- The operator stops at startup when `-burn-query-timeout` or `-budget-reevaluation-interval` is zero or negative. Before, `-burn-query-timeout=0` gave the Prometheus client no timeout, so one hung Prometheus would stall reconciles instead of failing closed after the timeout. A zero or negative `-budget-reevaluation-interval` was replaced by the 5m default without a message. Positive values behave as before.
 - The operator stops at startup when `-prometheus-url` is not an `http://` or `https://` URL with a host. Before, only an empty value was checked, so `prometheus:9090` (parsed as scheme `prometheus`) or `prometheus.monitoring.svc` (no scheme) started the operator and then failed every budget read, so every service failed closed. Valid URLs behave as before.
 - The operator stops at startup when `-static-budget` is outside [0,1] and not `-1` (unset). Before, a value such as `1.5` started the operator and then failed every budget read, so every service failed closed; a value such as `-0.5` was read as unset without a message. Valid values behave as before.
 - The operator stops at startup when `-argocd-namespace` or an entry of `-allow-ingress-from-namespaces` is not a DNS-1123 label, or an entry of `-allow-ingress-from-cidrs` is not a CIDR (for example `10.0.0.0` without `/32`). Before, it started and the API server refused the NetworkPolicy or the Application on every reconcile, so each service showed a degraded condition. Valid values behave as before.

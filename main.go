@@ -111,6 +111,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := validatePositiveDuration("-burn-query-timeout", *burnTimeout); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+	if err := validatePositiveDuration("-budget-reevaluation-interval", *reevalInterval); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+
 	// The burn source. Without one, nothing is budget-gated and the status
 	// says so on every service rather than implying a gate that isn't there.
 	var burnSource budget.Source
@@ -299,4 +308,16 @@ func validateStaticBudget(v float64) error {
 		return nil
 	}
 	return fmt.Errorf("-static-budget: %v is outside [0,1]; leave it at -1 to turn it off", v)
+}
+
+// validatePositiveDuration rejects zero and negative durations. For
+// -burn-query-timeout, 0 makes http.Client wait forever, so one hung
+// Prometheus would stall every reconcile and the fail-closed hold would never
+// start. For -budget-reevaluation-interval, a value <= 0 was silently replaced
+// by the 5m default.
+func validatePositiveDuration(name string, d time.Duration) error {
+	if d <= 0 {
+		return fmt.Errorf("%s: %v must be greater than 0", name, d)
+	}
+	return nil
 }
