@@ -1,6 +1,11 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -237,6 +242,38 @@ func TestValidatePositiveDuration(t *testing.T) {
 	for _, bad := range []time.Duration{0, -time.Second} {
 		if err := validatePositiveDuration("-x", bad); err == nil {
 			t.Errorf("%v accepted", bad)
+		}
+	}
+}
+
+func TestValidateCosignKey(t *testing.T) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := x509.MarshalPKIXPublicKey(&priv.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privDER, err := x509.MarshalECPrivateKey(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub})
+	if err := validateCosignKey(good); err != nil {
+		t.Errorf("valid key rejected: %v", err)
+	}
+
+	bad := map[string][]byte{
+		"empty":       {},
+		"whitespace":  []byte("\n  \n"),
+		"not pem":     []byte("cosign-public-key"),
+		"private key": pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: privDER}),
+		"bad bytes":   pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: []byte("junk")}),
+	}
+	for name, data := range bad {
+		if err := validateCosignKey(data); err == nil {
+			t.Errorf("%s accepted", name)
 		}
 	}
 }

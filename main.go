@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/x509"
+	"encoding/pem"
 	"flag"
 	"fmt"
 	"net"
@@ -92,6 +94,10 @@ func main() {
 		key, err := os.ReadFile(*cosignKeyFile)
 		if err != nil {
 			setupLog.Error(err, "unable to read cosign key file", "path", *cosignKeyFile)
+			os.Exit(1)
+		}
+		if err := validateCosignKey(key); err != nil {
+			setupLog.Error(err, "invalid cosign key file", "path", *cosignKeyFile)
 			os.Exit(1)
 		}
 		policyConfig.CosignPublicKey = string(key)
@@ -318,6 +324,26 @@ func validateStaticBudget(v float64) error {
 func validatePositiveDuration(name string, d time.Duration) error {
 	if d <= 0 {
 		return fmt.Errorf("%s: %v must be greater than 0", name, d)
+	}
+	return nil
+}
+
+// validateCosignKey requires the -cosign-key-file content to be a PEM public
+// key. An empty file (an empty Secret key, a failed mount) left
+// CosignPublicKey empty, so ImageVerificationConfigured was false and the
+// operator started with image verification silently off, with only an info
+// line. A file that is not a public key would be written into the Kyverno
+// policy and fail there instead of at start.
+func validateCosignKey(data []byte) error {
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return fmt.Errorf("no PEM block found (file is empty or not PEM)")
+	}
+	if block.Type != "PUBLIC KEY" {
+		return fmt.Errorf("PEM block is %q, want a \"PUBLIC KEY\" block", block.Type)
+	}
+	if _, err := x509.ParsePKIXPublicKey(block.Bytes); err != nil {
+		return fmt.Errorf("not a valid public key: %w", err)
 	}
 	return nil
 }
