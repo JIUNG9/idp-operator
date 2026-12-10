@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -80,6 +81,13 @@ func main() {
 		setupLog.Error(nil, "keyless verification needs both -cosign-issuer and -cosign-subject; "+
 			"with only one, images would silently not be verified at all")
 		os.Exit(1)
+	}
+
+	if *cosignIssuer != "" {
+		if err := validateCosignIssuer(*cosignIssuer); err != nil {
+			setupLog.Error(err, "invalid flag")
+			os.Exit(1)
+		}
 	}
 
 	policyConfig := controller.PolicyConfig{
@@ -344,6 +352,23 @@ func validateCosignKey(data []byte) error {
 	}
 	if _, err := x509.ParsePKIXPublicKey(block.Bytes); err != nil {
 		return fmt.Errorf("not a valid public key: %w", err)
+	}
+	return nil
+}
+
+// validateCosignIssuer requires -cosign-issuer to be an https URL with a host,
+// such as https://token.actions.githubusercontent.com. Fulcio records the
+// issuer in the certificate as that URL and Kyverno compares it as a string,
+// so a bare hostname can never match: every image would fail verification and
+// admission would reject the team's pods, while the operator itself looked
+// healthy.
+func validateCosignIssuer(issuer string) error {
+	u, err := url.Parse(issuer)
+	if err != nil {
+		return fmt.Errorf("-cosign-issuer: %q is not a URL: %w", issuer, err)
+	}
+	if u.Scheme != "https" || u.Host == "" {
+		return fmt.Errorf("-cosign-issuer: %q must be an https:// URL with a host, for example https://token.actions.githubusercontent.com", issuer)
 	}
 	return nil
 }
