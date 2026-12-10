@@ -153,7 +153,7 @@ spec fields:
 | `-dns-namespace` | Namespace where cluster DNS runs, default `kube-system`. Used only with `-enforce-egress`: the egress policy admits port 53 to it. Must be a DNS-1123 label |
 | `-allow-ingress-from-cidrs` | Source ranges for load balancers that target pod IPs directly and have no namespace to select (AWS Load Balancer Controller with `target-type=ip`, for one) |
 | `-cosign-key-file` | PEM public key, usually a mounted Secret, that images must be signed with. The operator refuses to start if the file is empty or not a PEM `PUBLIC KEY` block |
-| `-cosign-issuer` / `-cosign-subject` | Keyless (Fulcio) verification instead of a key |
+| `-cosign-issuer` / `-cosign-subject` | Keyless (Fulcio) verification instead of a key. The issuer must be an `https://` URL with a host |
 | `-verify-image-references` | Image globs verification applies to (default `*`) |
 | `-require-image-digests` | Reject images referenced by tag. Off by default; see below |
 | `-allowed-projects` | ArgoCD AppProjects a `ServiceDeployment` may name in `spec.gitops.project`. Unset rejects every `ServiceDeployment`; see [Allowed ArgoCD projects](#allowed-argocd-projects) |

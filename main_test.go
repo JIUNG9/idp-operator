@@ -277,3 +277,16 @@ func TestValidateCosignKey(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateCosignIssuer(t *testing.T) {
+	for _, ok := range []string{"https://token.actions.githubusercontent.com", "https://accounts.google.com", "https://idp.acme-corp.example/realms/ci"} {
+		if err := validateCosignIssuer(ok); err != nil {
+			t.Errorf("%q rejected: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"token.actions.githubusercontent.com", "http://idp.acme-corp.example", "https://", "https:token.example", "not a url", "%zz"} {
+		if err := validateCosignIssuer(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
