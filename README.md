@@ -231,8 +231,8 @@ dependency loses access to it.
   the environment and tier it used into `status.budget`.
 - **Whether your metrics mean what the burn query assumes.** The default query
   counts `http_requests_total` with a `5..` status. If your services do not emit
-  that, replace it with `-burn-query`; a query that matches nothing is treated as
-  no evidence and fails closed, which is safe but not useful.
+  that, replace it with `-burn-query`; a query that matches nothing, returns NaN, or
+  returns a negative value is treated as no evidence and fails closed, which is safe but not useful.
 
 ## Ownership rule
 

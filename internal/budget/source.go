@@ -181,5 +181,11 @@ func (p *PrometheusSource) instantQuery(ctx context.Context, query string) (floa
 		// delivery to a service nobody can measure.
 		return 0, fmt.Errorf("burn query returned %v; cannot judge the budget", v)
 	}
+	// An error ratio cannot be below zero. A negative value means the query is
+	// wrong (an inverted subtraction, a gauge that is not a ratio), and clamping
+	// it would report a full budget on data that says nothing about the service.
+	if v < 0 {
+		return 0, fmt.Errorf("burn query returned a negative error ratio (%v); fix the query", v)
+	}
 	return v, nil
 }
