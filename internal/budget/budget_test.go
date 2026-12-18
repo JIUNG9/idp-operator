@@ -142,6 +142,7 @@ func TestPrometheusSourceRefusesToGuess(t *testing.T) {
 	}{
 		{"no data", `{"status":"success","data":{"resultType":"vector","result":[]}}`, http.StatusOK, "no data"},
 		{"NaN from no traffic", vector("NaN"), http.StatusOK, "cannot judge"},
+		{"negative error ratio", vector("-0.5"), http.StatusOK, "negative"},
 		{"many series", `{"status":"success","data":{"resultType":"vector","result":[{"value":[1,"0.1"]},{"value":[1,"0.2"]}]}}`, http.StatusOK, "must reduce to one"},
 		{"query error", `{"status":"error","error":"parse error"}`, http.StatusOK, "parse error"},
 		{"server error", `{}`, http.StatusInternalServerError, "500"},
