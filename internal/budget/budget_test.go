@@ -193,6 +193,17 @@ func TestNewPrometheusSourceValidatesUpFront(t *testing.T) {
 	}
 }
 
+func TestNewPrometheusSourceRejectsUnknownTemplateField(t *testing.T) {
+	// Parses fine, fails only when executed against a Service.
+	if _, err := NewPrometheusSource("http://prom", `errors{ns="{{.Namespce}}"}`, time.Second); err == nil {
+		t.Fatal("a template naming a field Service does not have must fail at startup")
+	}
+	ok := `errors{ns="{{.Namespace}}",svc="{{.Name}}"}[{{.Window}}] / {{.AvailabilityTarget}}`
+	if _, err := NewPrometheusSource("http://prom", ok, time.Second); err != nil {
+		t.Fatalf("every documented field must be accepted: %v", err)
+	}
+}
+
 func TestNewPrometheusSourceRejectsBadURLs(t *testing.T) {
 	for _, u := range []string{
 		"prometheus:9090",           // parses as scheme "prometheus", opaque "9090"
