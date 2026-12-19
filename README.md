@@ -162,7 +162,7 @@ spec fields:
 | `-argocd-namespace` | Namespace the ArgoCD Applications are written to (default `argocd`) |
 | `-namespace-environments` | `namespace=environment` pairs (`prod`, `staging`, `dev`) that override `spec.environment` for objects in a listed namespace; see the `spec.environment` note below |
 | `-prometheus-url` | Where to read error budgets from, as `http://` or `https://` with a host. Any other value stops the operator at startup. **Empty means delivery is not budget-gated at all** |
-| `-burn-query` | Go template for the instant query returning a service's error ratio (`{{.Namespace}}`, `{{.Name}}`, `{{.Window}}`) |
+| `-burn-query` | Go template for the instant query returning a service's error ratio (`{{.Namespace}}`, `{{.Name}}`, `{{.Window}}`, `{{.AvailabilityTarget}}`). An unknown field stops the operator at startup |
 | `-burn-query-timeout` | How long one Prometheus query may take before the reading counts as no evidence and the gate fails closed (default 10s) |
 | `-budget-reevaluation-interval` | How stale a reading may get, and the pace of the anti-flapping rule (default 5m) |
 | `-static-budget` | A fixed budget fraction in [0,1] instead of Prometheus; -1 turns it off. Anything else stops the operator at start. Demos and testing only |

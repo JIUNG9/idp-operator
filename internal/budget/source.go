@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -91,6 +92,14 @@ func NewPrometheusSource(baseURL, query string, timeout time.Duration) (*Prometh
 	tmpl, err := template.New("burn").Parse(query)
 	if err != nil {
 		return nil, fmt.Errorf("burn query template: %w", err)
+	}
+	// Parsing accepts a field the Service does not have, such as {{.Namespce}}.
+	// That only fails when the template runs, which would make every service
+	// fail closed at its first reconcile. Rendering once against a sample
+	// service moves that failure to startup.
+	sample := Service{Namespace: "sample-ns", Name: "sample", AvailabilityTarget: 99.9, Window: "28d"}
+	if err := tmpl.Execute(io.Discard, sample); err != nil {
+		return nil, fmt.Errorf("burn query template: %w (available fields: .Namespace, .Name, .AvailabilityTarget, .Window)", err)
 	}
 	return &PrometheusSource{
 		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
