@@ -157,6 +157,10 @@ func main() {
 			"(set -prometheus-url to enable it)")
 	}
 
+	if err := validateResourceNameList("-allowed-projects", splitList(*allowedProjects)); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
 	if len(splitList(*allowedProjects)) == 0 {
 		setupLog.Info("no -allowed-projects set; every ServiceDeployment will be rejected until one is listed")
 	}
@@ -295,6 +299,19 @@ func validateNamespaceList(flagName string, namespaces []string) error {
 	for _, ns := range namespaces {
 		if errs := validation.IsDNS1123Label(ns); len(errs) > 0 {
 			return fmt.Errorf("%s: %q is not a namespace name: %s", flagName, ns, strings.Join(errs, "; "))
+		}
+	}
+	return nil
+}
+
+// validateResourceNameList rejects a value that is not a Kubernetes resource
+// name (a DNS-1123 subdomain, which is what an AppProject name is). ArgoCD
+// refuses an Application that names such a project, so without this check the
+// operator starts and every ServiceDeployment for it fails at reconcile.
+func validateResourceNameList(flagName string, names []string) error {
+	for _, n := range names {
+		if errs := validation.IsDNS1123Subdomain(n); len(errs) > 0 {
+			return fmt.Errorf("%s: %q is not a resource name: %s", flagName, n, strings.Join(errs, "; "))
 		}
 	}
 	return nil

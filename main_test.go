@@ -209,6 +209,17 @@ func TestValidateNamespaceList(t *testing.T) {
 	}
 }
 
+func TestValidateResourceNameList(t *testing.T) {
+	if err := validateResourceNameList("-x", []string{"team-apps", "sandbox", "team.apps"}); err != nil {
+		t.Fatalf("valid names rejected: %v", err)
+	}
+	for _, bad := range []string{"Team A", "Team", "has_underscore", "-lead", "trail-", strings.Repeat("a", 254)} {
+		if err := validateResourceNameList("-x", []string{"sandbox", bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestValidateCIDRList(t *testing.T) {
 	if err := validateCIDRList("-x", []string{"10.0.0.0/8", "2001:db8::/32"}); err != nil {
 		t.Fatalf("valid CIDRs rejected: %v", err)
