@@ -157,7 +157,7 @@ spec fields:
 | `-verify-image-references` | Image globs verification applies to (default `*`) |
 | `-require-image-digests` | Reject images referenced by tag. Off by default; see below |
 | `-allowed-projects` | ArgoCD AppProjects a `ServiceDeployment` may name in `spec.gitops.project`. Unset rejects every `ServiceDeployment`; see [Allowed ArgoCD projects](#allowed-argocd-projects) |
-| `-kyverno-webhook-config` | Name of Kyverno's `ValidatingWebhookConfiguration` (`kyverno-resource-validating-webhook-cfg` on Kyverno v1.13). When set, `AdmissionPolicyReady` goes `False/KyvernoWebhookUnavailable` if a webhook's Service has no ready endpoint or the configuration does not exist. Off by default; see [What this operator does not check](#what-this-operator-does-not-check) |
+| `-kyverno-webhook-config` | Name of Kyverno's `ValidatingWebhookConfiguration` (`kyverno-resource-validating-webhook-cfg` on Kyverno v1.13). When set, `AdmissionPolicyReady` goes `False/KyvernoWebhookUnavailable` if a webhook's Service has no ready endpoint or the configuration does not exist. A value that is not a DNS-1123 subdomain stops the operator at startup. Off by default; see [What this operator does not check](#what-this-operator-does-not-check) |
 | `-kyverno-namespace` | Namespace of Kyverno's admission Service (default `kyverno`), where its EndpointSlices are listed. Used only with `-kyverno-webhook-config`. Must be a DNS-1123 label |
 | `-argocd-namespace` | Namespace the ArgoCD Applications are written to (default `argocd`) |
 | `-namespace-environments` | `namespace=environment` pairs (`prod`, `staging`, `dev`) that override `spec.environment` for objects in a listed namespace; see the `spec.environment` note below |

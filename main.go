@@ -175,6 +175,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := validateKyvernoWebhookConfig(*kyvernoWebhookConfig); err != nil {
+		setupLog.Error(err, "invalid flag")
+		os.Exit(1)
+	}
+
 	if err := validateNamespaceList("-argocd-namespace", []string{*argocdNamespace}); err != nil {
 		setupLog.Error(err, "invalid flag")
 		os.Exit(1)
@@ -315,6 +320,17 @@ func validateResourceNameList(flagName string, names []string) error {
 		}
 	}
 	return nil
+}
+
+// validateKyvernoWebhookConfig accepts empty (the probe is off) or one
+// resource name. A value no object can have, such as one with a space or a
+// capital, would start the operator and then report the webhook as missing on
+// every service.
+func validateKyvernoWebhookConfig(name string) error {
+	if name == "" {
+		return nil
+	}
+	return validateResourceNameList("-kyverno-webhook-config", []string{name})
 }
 
 // validateCIDRList rejects a value net.ParseCIDR cannot read, such as an

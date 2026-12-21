@@ -5,6 +5,7 @@ and may still change.
 
 ## Unreleased
 
+- The operator stops at startup when `-kyverno-webhook-config` is not a Kubernetes resource name (a DNS-1123 subdomain), for example one with a space or a capital. Before, it started, never found the configuration, and set `AdmissionPolicyReady=False/KyvernoWebhookUnavailable` on every service. A well-formed but wrong name is still reported that way. Empty (the default, probe off) and valid names behave as before.
 - The operator stops at startup when an entry of `-allowed-projects` is not a Kubernetes resource name (a DNS-1123 subdomain), for example `Team A`. Before, it started, and every ServiceDeployment that named such a project produced an ArgoCD Application that ArgoCD refused.
 - The operator stops at startup when `-burn-query` names a template field that does not exist, for example `{{.Namespce}}`. Before, the template parsed, the operator started, and the first reconcile of every service failed to render the query, so every service failed closed. The query is now rendered once against a sample service at startup. The available fields are `.Namespace`, `.Name`, `.AvailabilityTarget` and `.Window`. Valid templates behave as before.
 - A `-burn-query` that returns a negative value is now an error, so the service fails closed. Before, the reading was clamped to a full budget (`remaining = 1 - negative/allowed`, capped at 1), so a query with an inverted subtraction reported 100% budget left and let unattended delivery through. A query that returns a ratio in [0,1] behaves as before.
