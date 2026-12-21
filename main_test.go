@@ -220,6 +220,20 @@ func TestValidateResourceNameList(t *testing.T) {
 	}
 }
 
+func TestValidateKyvernoWebhookConfig(t *testing.T) {
+	for _, ok := range []string{"", "kyverno-resource-validating-webhook-cfg", "team.webhook"} {
+		if err := validateKyvernoWebhookConfig(ok); err != nil {
+			t.Errorf("%q rejected: %v", ok, err)
+		}
+	}
+	// "a,b" is here because the flag takes one name, not a list.
+	for _, bad := range []string{"Kyverno Webhook", "Kyverno-cfg", "kyverno_cfg", " kyverno-cfg", "a,b"} {
+		if err := validateKyvernoWebhookConfig(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestValidateCIDRList(t *testing.T) {
 	if err := validateCIDRList("-x", []string{"10.0.0.0/8", "2001:db8::/32"}); err != nil {
 		t.Fatalf("valid CIDRs rejected: %v", err)
