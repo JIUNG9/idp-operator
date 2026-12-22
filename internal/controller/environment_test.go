@@ -55,7 +55,8 @@ func TestParseNamespaceEnvironments(t *testing.T) {
 	if got, err := ParseNamespaceEnvironments(""); err != nil || len(got) != 0 {
 		t.Fatalf("empty must parse to an empty map, got %v, %v", got, err)
 	}
-	for _, bad := range []string{"team-a", "team-a=production", "=prod", "team-a=prod,team-a=dev", "team-a="} {
+	for _, bad := range []string{"team-a", "team-a=production", "=prod", "team-a=prod,team-a=dev", "team-a=",
+		"Payments=prod", "team_a=prod", "team a=prod", "team.a=prod"} {
 		if _, err := ParseNamespaceEnvironments(bad); err == nil {
 			t.Errorf("%q must be rejected", bad)
 		}
