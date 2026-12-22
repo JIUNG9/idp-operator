@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -178,6 +179,9 @@ func ParseNamespaceEnvironments(s string) (map[string]string, error) {
 		ns, env = strings.TrimSpace(ns), strings.TrimSpace(env)
 		if !ok || ns == "" {
 			return nil, fmt.Errorf("%q is not namespace=environment", part)
+		}
+		if errs := validation.IsDNS1123Label(ns); len(errs) > 0 {
+			return nil, fmt.Errorf("%q is not a namespace name: %s", ns, strings.Join(errs, "; "))
 		}
 		switch env {
 		case "prod", "staging", "dev":
