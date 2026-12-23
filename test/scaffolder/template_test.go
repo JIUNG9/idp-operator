@@ -244,6 +244,18 @@ func TestSkeletonRendersAValidServiceDeployment(t *testing.T) {
 		}
 	}
 
+	// The typed decode below turns a YAML number into a string, the API server
+	// does not, so look at the type the YAML itself gives the team.
+	var loose struct {
+		Spec map[string]any `json:"spec"`
+	}
+	if err := yaml.Unmarshal(rendered, &loose); err != nil {
+		t.Fatalf("rendered skeleton does not parse: %v\n%s", err, rendered)
+	}
+	if _, ok := loose.Spec["team"].(string); !ok {
+		t.Errorf("team renders as %T, the CRD wants a string", loose.Spec["team"])
+	}
+
 	var sd idpv1.ServiceDeployment
 	if err := yaml.UnmarshalStrict(rendered, &sd); err != nil {
 		t.Fatalf("rendered skeleton does not decode: %v\n%s", err, rendered)
