@@ -209,7 +209,7 @@ func TestSkeletonRendersAValidServiceDeployment(t *testing.T) {
 	props, _ := loadTemplate(t)
 	samples := map[string]string{
 		"name":    "orders-api",
-		"team":    "checkout",
+		"team":    "123", // a valid label value that YAML reads as a number unless quoted
 		"repoURL": "https://github.com/acme-corp/orders-api-deploy",
 		"path":    "overlays/prod",
 	}
@@ -248,7 +248,7 @@ func TestSkeletonRendersAValidServiceDeployment(t *testing.T) {
 	if err := yaml.UnmarshalStrict(rendered, &sd); err != nil {
 		t.Fatalf("rendered skeleton does not decode: %v\n%s", err, rendered)
 	}
-	if sd.Name != "orders-api" || sd.Spec.Team != "checkout" {
+	if sd.Name != "orders-api" || sd.Spec.Team != "123" {
 		t.Errorf("unexpected identity: %s / %s", sd.Name, sd.Spec.Team)
 	}
 	if sd.Spec.TierOrDefault() != idpv1.DefaultTier || sd.Spec.ReplicasOrDefault() != idpv1.DefaultReplicas {
