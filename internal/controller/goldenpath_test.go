@@ -38,6 +38,13 @@ func TestValidate(t *testing.T) {
 		{"name too long", func(sd *idpv1alpha1.ServiceDeployment) { sd.Name = strings.Repeat("a", 64) }, "DNS-1123"},
 		{"reserved name", func(sd *idpv1alpha1.ServiceDeployment) { sd.Name = "kube-system" }, "reserved"},
 		{"missing team", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Team = "" }, "spec.team"},
+		{"team with a space", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Team = "Payments Team" }, "spec.team"},
+		{"team with a slash", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Team = "org/payments" }, "spec.team"},
+		{"team starting with a dash", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Team = "-payments" }, "spec.team"},
+		{"team too long", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Team = strings.Repeat("a", 64) }, "spec.team"},
+		{"team mixed case, dot, underscore, 63 chars", func(sd *idpv1alpha1.ServiceDeployment) {
+			sd.Spec.Team = "Payments_EU." + strings.Repeat("a", 51)
+		}, ""},
 		{"negative replicas", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Replicas = ptr(int32(-1)) }, "negative"},
 		{"tier out of range", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.Tier = ptr(int32(9)) }, "spec.tier"},
 		{"missing repo", func(sd *idpv1alpha1.ServiceDeployment) { sd.Spec.GitOps.RepoURL = "" }, "gitops"},

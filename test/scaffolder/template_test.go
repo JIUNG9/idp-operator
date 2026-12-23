@@ -42,7 +42,7 @@ var formToCRD = map[string][]string{
 }
 
 // constrained are the schema keywords a form can enforce for the user.
-var constrained = []string{"type", "default", "enum", "minimum", "maximum", "minLength", "pattern"}
+var constrained = []string{"type", "default", "enum", "minimum", "maximum", "minLength", "maxLength", "pattern"}
 
 type formStep struct {
 	Required   []string                  `json:"required"`
@@ -209,7 +209,7 @@ func TestSkeletonRendersAValidServiceDeployment(t *testing.T) {
 	props, _ := loadTemplate(t)
 	samples := map[string]string{
 		"name":    "orders-api",
-		"team":    "checkout",
+		"team":    "123", // a valid label value that YAML reads as a number unless quoted
 		"repoURL": "https://github.com/acme-corp/orders-api-deploy",
 		"path":    "overlays/prod",
 	}
@@ -244,11 +244,23 @@ func TestSkeletonRendersAValidServiceDeployment(t *testing.T) {
 		}
 	}
 
+	// The typed decode below turns a YAML number into a string, the API server
+	// does not, so look at the type the YAML itself gives the team.
+	var loose struct {
+		Spec map[string]any `json:"spec"`
+	}
+	if err := yaml.Unmarshal(rendered, &loose); err != nil {
+		t.Fatalf("rendered skeleton does not parse: %v\n%s", err, rendered)
+	}
+	if _, ok := loose.Spec["team"].(string); !ok {
+		t.Errorf("team renders as %T, the CRD wants a string", loose.Spec["team"])
+	}
+
 	var sd idpv1.ServiceDeployment
 	if err := yaml.UnmarshalStrict(rendered, &sd); err != nil {
 		t.Fatalf("rendered skeleton does not decode: %v\n%s", err, rendered)
 	}
-	if sd.Name != "orders-api" || sd.Spec.Team != "checkout" {
+	if sd.Name != "orders-api" || sd.Spec.Team != "123" {
 		t.Errorf("unexpected identity: %s / %s", sd.Name, sd.Spec.Team)
 	}
 	if sd.Spec.TierOrDefault() != idpv1.DefaultTier || sd.Spec.ReplicasOrDefault() != idpv1.DefaultReplicas {

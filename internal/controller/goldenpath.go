@@ -7,6 +7,9 @@ import (
 	"net/netip"
 	"regexp"
 	"strconv"
+	"strings"
+
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	idpv1alpha1 "github.com/JIUNG9/idp-operator/api/v1alpha1"
 )
@@ -57,6 +60,11 @@ func Validate(sd *idpv1alpha1.ServiceDeployment) error {
 	}
 	if sd.Spec.Team == "" {
 		return fmt.Errorf("spec.team is required: every service needs an owner")
+	}
+	// The team is stamped as a label value on every provisioned object, so a
+	// value the API server refuses would fail every reconcile at the first write.
+	if errs := validation.IsValidLabelValue(sd.Spec.Team); len(errs) > 0 {
+		return fmt.Errorf("spec.team %q must be a valid label value: %s", sd.Spec.Team, strings.Join(errs, "; "))
 	}
 	if sd.Spec.Replicas != nil && *sd.Spec.Replicas < 0 {
 		return fmt.Errorf("spec.replicas must not be negative")
