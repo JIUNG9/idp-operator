@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,6 +81,20 @@ func TestEnvtestLifecycle(t *testing.T) {
 	for _, name := range []string{"idp-system", ArgoCDNamespace} {
 		if err := c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}); err != nil {
 			t.Fatal(err)
+		}
+	}
+
+	// The CRD refuses a team that could not be stamped as a label value.
+	for _, team := range []string{"Payments Team", strings.Repeat("a", 64)} {
+		bad := &idpv1alpha1.ServiceDeployment{
+			ObjectMeta: metav1.ObjectMeta{Name: "bad-team", Namespace: "idp-system"},
+			Spec: idpv1alpha1.ServiceDeploymentSpec{
+				Team:   team,
+				GitOps: idpv1alpha1.GitOps{RepoURL: "https://github.com/acme-corp/x", Path: "p"},
+			},
+		}
+		if err := c.Create(ctx, bad); !apierrors.IsInvalid(err) || !strings.Contains(err.Error(), "spec.team") {
+			t.Fatalf("team %q must be refused by the CRD, got %v", team, err)
 		}
 	}
 

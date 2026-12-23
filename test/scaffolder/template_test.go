@@ -42,7 +42,7 @@ var formToCRD = map[string][]string{
 }
 
 // constrained are the schema keywords a form can enforce for the user.
-var constrained = []string{"type", "default", "enum", "minimum", "maximum", "minLength", "pattern"}
+var constrained = []string{"type", "default", "enum", "minimum", "maximum", "minLength", "maxLength", "pattern"}
 
 type formStep struct {
 	Required   []string                  `json:"required"`

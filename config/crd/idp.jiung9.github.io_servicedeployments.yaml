@@ -220,8 +220,12 @@ spec:
                     type: integer
                 type: object
               team:
-                description: Team owns the service; stamped on every provisioned object.
+                description: |-
+                  Team owns the service; stamped on every provisioned object.
+                  It is used as a label value, so it follows the label value rules.
+                maxLength: 63
                 minLength: 1
+                pattern: ^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$
                 type: string
               tier:
                 default: 2

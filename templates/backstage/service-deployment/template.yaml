@@ -29,8 +29,10 @@ spec:
         team:
           title: Team
           type: string
-          description: Owning team; stamped on every provisioned object.
+          description: Owning team; stamped as a label on every provisioned object.
           minLength: 1
+          maxLength: 63
+          pattern: ^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$
     - title: Reliability
       properties:
         tier:

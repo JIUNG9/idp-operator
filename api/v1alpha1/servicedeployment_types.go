@@ -97,7 +97,10 @@ type Network struct {
 // namespace, GitOps delivery, and an SLO baseline.
 type ServiceDeploymentSpec struct {
 	// Team owns the service; stamped on every provisioned object.
+	// It is used as a label value, so it follows the label value rules.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$`
 	Team string `json:"team"`
 	// Replicas the workload declares; drives the PDB baseline. 0 means
 	// scaled to zero — the golden path provisions no PDB and says so in
