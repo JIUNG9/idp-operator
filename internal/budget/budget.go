@@ -8,7 +8,10 @@
 // Evaluate.
 package budget
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Verdict is what the budget says about acting unattended.
 type Verdict string
@@ -88,21 +91,34 @@ type Decision struct {
 // losing automated sync is friction with no risk on the other side of it.
 // Exhaustion still blocks everywhere, because that is categorical.
 func Evaluate(in Input) Decision {
+	percent := Percent(in.Remaining)
 	switch {
 	case in.Remaining <= 0:
 		return Decision{Block, "error budget exhausted; delivery must not proceed unattended"}
 
 	case in.Production && in.Tier == Tier0 && in.Remaining < LowBudgetThreshold:
 		return Decision{Block, fmt.Sprintf(
-			"tier-0 service in production with %.0f%% of the error budget left", in.Remaining*100)}
+			"tier-0 service in production with %d%% of the error budget left", percent)}
 
 	case in.Production && in.Remaining < LowBudgetThreshold:
 		return Decision{RequireHuman, fmt.Sprintf(
-			"production service with %.0f%% of the error budget left; sync deliberately", in.Remaining*100)}
+			"production service with %d%% of the error budget left; sync deliberately", percent)}
 
 	default:
-		return Decision{Allow, fmt.Sprintf("%.0f%% of the error budget left", in.Remaining*100)}
+		return Decision{Allow, fmt.Sprintf("%d%% of the error budget left", percent)}
 	}
+}
+
+// Percent is the budget left as a whole percentage, for reasons and status. It
+// rounds to the nearest number, except that a budget under LowBudgetThreshold
+// never reads as the threshold itself: 0.249 is 24, not 25, because the verdict
+// beside it says the budget is below 25%.
+func Percent(remaining float64) int32 {
+	p := int32(math.Round(remaining * 100))
+	if low := int32(LowBudgetThreshold * 100); remaining < LowBudgetThreshold && p >= low {
+		return low - 1
+	}
+	return p
 }
 
 // IsProduction reports whether an environment name means real users.
