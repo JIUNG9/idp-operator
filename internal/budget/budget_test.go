@@ -2,6 +2,7 @@ package budget
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,6 +49,33 @@ func TestEvaluate(t *testing.T) {
 				t.Fatal("a verdict nobody can explain is not actionable")
 			}
 		})
+	}
+}
+
+// The number shown must sit on the same side of the threshold as the verdict.
+func TestReasonPercentAtThreshold(t *testing.T) {
+	cases := []struct {
+		remaining float64
+		percent   int32
+		verdict   Verdict
+	}{
+		{0.249, 24, RequireHuman},
+		{0.2499999, 24, RequireHuman},
+		{0.25, 25, Allow},
+		{0.246, 24, RequireHuman},
+		{0.29, 29, Allow},
+	}
+	for _, tc := range cases {
+		got := Evaluate(Input{Tier: 1, Production: true, Remaining: tc.remaining})
+		if got.Verdict != tc.verdict {
+			t.Errorf("Evaluate(%v) = %q, want %q", tc.remaining, got.Verdict, tc.verdict)
+		}
+		if want := fmt.Sprintf("with %d%% ", tc.percent); tc.verdict != Allow && !strings.Contains(got.Reason, want) {
+			t.Errorf("Evaluate(%v) reason %q, want it to contain %q", tc.remaining, got.Reason, want)
+		}
+		if p := Percent(tc.remaining); p != tc.percent {
+			t.Errorf("Percent(%v) = %d, want %d", tc.remaining, p, tc.percent)
+		}
 	}
 }
 

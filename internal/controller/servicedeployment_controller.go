@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -1014,7 +1013,7 @@ func (r *ServiceDeploymentReconciler) reconcileBudgetGate(ctx context.Context, s
 	now := metav1.Now()
 	sd.Status.Budget = &idpv1alpha1.BudgetStatus{
 		Verdict:            string(inForce),
-		RemainingPercent:   int32(math.Round(remaining * 100)),
+		RemainingPercent:   budget.Percent(remaining),
 		Streak:             streak,
 		Source:             r.BurnSource.Describe(),
 		Environment:        r.effectiveEnvironment(sd),
