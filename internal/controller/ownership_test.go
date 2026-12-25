@@ -219,3 +219,66 @@ func TestTeardownLeavesForeignApplication(t *testing.T) {
 		t.Fatal("the finalizer must still be removed")
 	}
 }
+
+// An object can appear after the ownership read found nothing and before the
+// create. The create then loses with AlreadyExists, and applyManaged has to
+// check ownership again before it writes over the newcomer.
+func TestApplyManagedRechecksAnObjectThatAppearsBeforeTheCreate(t *testing.T) {
+	sd := valid()
+	ours := map[string]string{LabelManagedBy: ManagedByValue, LabelOwnerNamespace: sd.Namespace}
+	cases := []struct {
+		name      string
+		labels    map[string]string
+		wantOwned bool
+	}{
+		{"ours", ours, true},
+		{"unmanaged", foreignLabels, false},
+		{"another namespace's", map[string]string{LabelManagedBy: ManagedByValue, LabelOwnerNamespace: "somewhere-else"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
+			key := types.NamespacedName{Name: "slo-baseline", Namespace: "orders-api"}
+			racing := interceptor.NewClient(base, interceptor.Funcs{
+				Create: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+					rival := &corev1.ConfigMap{
+						ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace, Labels: tc.labels},
+						Data:       map[string]string{"availability_target": "rival"},
+					}
+					if err := cl.Create(ctx, rival); err != nil {
+						return err
+					}
+					return cl.Create(ctx, obj, opts...)
+				},
+			})
+			r := &ServiceDeploymentReconciler{Client: racing, Reader: base}
+
+			cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace}}
+			err := r.applyManaged(context.Background(), sd, cm, func() error {
+				cm.Labels = ours
+				cm.Data = map[string]string{"availability_target": "wanted"}
+				return nil
+			})
+
+			want := "wanted"
+			if tc.wantOwned {
+				if err != nil {
+					t.Fatalf("our own object must be updated: %v", err)
+				}
+			} else {
+				want = "rival"
+				var notOwned *NotOwnedError
+				if !errors.As(err, &notOwned) {
+					t.Fatalf("want NotOwnedError, got %v", err)
+				}
+			}
+			var live corev1.ConfigMap
+			if err := base.Get(context.Background(), key, &live); err != nil {
+				t.Fatal(err)
+			}
+			if got := live.Data["availability_target"]; got != want {
+				t.Fatalf("availability_target = %q, want %q", got, want)
+			}
+		})
+	}
+}
