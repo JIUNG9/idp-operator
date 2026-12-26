@@ -91,6 +91,24 @@ func TestTrimWorkloadKeepsWhatTheWatchReads(t *testing.T) {
 		t.Fatalf("expected managedFields, containers and status dropped: %+v", got)
 	}
 
+	sts := &appsv1.StatefulSet{ObjectMeta: full.ObjectMeta}
+	sts.Spec.Template = full.Spec.Template
+	sts.Status.ReadyReplicas = 2
+	out, err = TrimWorkload(sts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trimmed := out.(*appsv1.StatefulSet)
+	if trimmed.Name != "api" || trimmed.Namespace != "orders-api" || trimmed.UID != "u1" || trimmed.ResourceVersion != "7" {
+		t.Fatalf("StatefulSet identity fields lost: %+v", trimmed.ObjectMeta)
+	}
+	if trimmed.Spec.Template.Labels[LabelName] != "orders-api" {
+		t.Fatalf("StatefulSet template labels lost: %+v", trimmed.Spec.Template.Labels)
+	}
+	if len(trimmed.ManagedFields) != 0 || len(trimmed.Spec.Template.Spec.Containers) != 0 || trimmed.Status.ReadyReplicas != 0 {
+		t.Fatalf("expected managedFields, containers and status dropped: %+v", trimmed)
+	}
+
 	if out, _ := TrimWorkload(&corev1.ConfigMap{}); out == nil {
 		t.Fatal("other kinds must pass through unchanged")
 	}
