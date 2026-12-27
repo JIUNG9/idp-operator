@@ -282,3 +282,66 @@ func TestApplyManagedRechecksAnObjectThatAppearsBeforeTheCreate(t *testing.T) {
 		})
 	}
 }
+
+// A delete that fails during teardown must keep the finalizer. Without it the
+// CR disappears and nothing retries, leaving the object behind.
+func TestTeardownKeepsTheFinalizerWhenADeleteFails(t *testing.T) {
+	cases := []struct {
+		name string
+		fail string // kind whose Delete the API server refuses
+	}{
+		{"application", ApplicationGVK.Kind},
+		{"namespace", "Namespace"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sd := valid()
+			sd.Spec.DeletionPolicy = idpv1alpha1.DeletionPolicyDelete
+			c, r, req := newFixture(t, sd)
+			ctx := context.Background()
+			if _, err := r.Reconcile(ctx, req); err != nil {
+				t.Fatalf("provision: %v", err)
+			}
+			if err := c.Delete(ctx, getSD(t, c, sd.Name, sd.Namespace)); err != nil {
+				t.Fatal(err)
+			}
+
+			refused := errors.New("delete refused")
+			r.Client = interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
+				Delete: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+					kind := obj.GetObjectKind().GroupVersionKind().Kind
+					if _, ok := obj.(*corev1.Namespace); ok {
+						kind = "Namespace"
+					}
+					if kind == tc.fail {
+						return refused
+					}
+					return cl.Delete(ctx, obj, opts...)
+				},
+			})
+			if _, err := r.Reconcile(ctx, req); !errors.Is(err, refused) {
+				t.Fatalf("teardown error = %v, want the refused delete", err)
+			}
+			if got := getSD(t, c, sd.Name, sd.Namespace).Finalizers; len(got) != 1 || got[0] != Finalizer {
+				t.Fatalf("finalizers = %v, want %q kept for the retry", got, Finalizer)
+			}
+			// The Application goes first, so its failure must leave the namespace alone.
+			var ns corev1.Namespace
+			if err := c.Get(ctx, types.NamespacedName{Name: sd.Name}, &ns); err != nil {
+				t.Fatalf("namespace must still exist: %v", err)
+			}
+
+			r.Client = c
+			if _, err := r.Reconcile(ctx, req); err != nil {
+				t.Fatalf("retry: %v", err)
+			}
+			if err := c.Get(ctx, types.NamespacedName{Name: sd.Name}, &ns); !apierrors.IsNotFound(err) {
+				t.Fatalf("namespace after retry: err = %v, want NotFound", err)
+			}
+			var gone idpv1alpha1.ServiceDeployment
+			if err := c.Get(ctx, req.NamespacedName, &gone); !apierrors.IsNotFound(err) {
+				t.Fatalf("ServiceDeployment after retry: err = %v, want NotFound", err)
+			}
+		})
+	}
+}
