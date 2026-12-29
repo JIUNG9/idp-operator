@@ -75,9 +75,10 @@ This is a young project and says so. What works today:
 - Spec validation with clear rejection reasons (surfaced in `.status`)
 - Unit, fake-client, and envtest suites (`make test`)
 - A kind-based end-to-end test (`./test/e2e/e2e.sh`) that runs the quickstart on a real
-  cluster and proves the two things envtest structurally cannot: that the Kyverno
-  baseline **rejects** a privileged pod rather than merely existing, and that the
-  PodDisruptionBudget really selects a correctly labelled workload
+  cluster and checks three things envtest structurally cannot: that the Kyverno
+  baseline **rejects** a privileged pod rather than merely existing, that the
+  PodDisruptionBudget really selects a correctly labelled workload, and that the
+  Kyverno webhook probe notices an admission controller with no pod
 - A second kind test (`./test/e2e/egress.sh`) on a Calico cluster that shows `-enforce-egress`
   dropping a connection: a service reaches the namespace it declared and not one it did not
 
@@ -218,8 +219,9 @@ dependency loses access to it.
   whether the webhook's `failurePolicy` is `Fail` (covered pods are rejected) or `Ignore`
   (pods are admitted without the policy). A webhook that uses a URL instead of a Service,
   or an API read that fails (missing RBAC, API error), is not judged: the condition stays
-  true and the message says the webhook was not probed. Not verified against a live Kyverno
-  yet; the kind e2e for this is the next roadmap step.
+  true and the message says the webhook was not probed. The kind e2e runs the probe
+  against Kyverno v1.13.4: the condition reads true, turns `False/KyvernoWebhookUnavailable`
+  when the admission controller is scaled to 0, and recovers when it is scaled back to 1.
 - **`spec.environment` is a declaration unless you map the namespace.** By default a team
   that can edit its own `ServiceDeployment` can relabel a production service as `dev` and win
   back automated delivery in the 0–25% band. Start the operator with
@@ -305,9 +307,10 @@ a service that declares nothing can reach only its own namespace and DNS. The co
 
 Limits:
 
-- The policy is only as strong as the CNI. The operator's tests prove the API server accepts the policy
-  and that its rules list the declared namespaces; they do not prove traffic is dropped, because envtest
-  has no CNI.
+- The policy is only as strong as the CNI. envtest has no CNI, so `make test` proves only that the API
+  server accepts the policy and that its rules list the declared targets. `test/e2e/egress.sh` shows
+  traffic between namespaces being allowed and dropped on Calico. It does not test CIDR targets or
+  other CNIs, and CI does not run it yet.
 - Namespace targets cover every pod and port in the namespace. External targets are address ranges: hostnames (FQDN) are not supported, and `ipBlock` is matched on the destination address the CNI sees, so a range behind a NAT or a service mesh egress gateway may need the gateway's address instead.
 - DNS is admitted in one namespace only. Set `-dns-namespace` when it is not `kube-system`.
 - Turn the flag on only after teams have declared their dependencies. Calls to the Kubernetes API server
