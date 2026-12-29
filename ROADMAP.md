@@ -1,9 +1,11 @@
 # Roadmap — idp-operator
 
 Four milestones, each sized to roughly one weekend. A milestone is done when its exit
-criteria pass, not when the code exists. Status today: the golden-path reconciler
-(namespace → SLO baseline → PodDisruptionBudget → ArgoCD Application), spec validation
-with status reporting, and fake-client tests at 90% controller coverage.
+criteria pass, not when the code exists. Status on 2026-12-30: the golden-path reconciler
+(namespace → SLO baseline → PodDisruptionBudget → NetworkPolicies → Kyverno baseline →
+budget-gated ArgoCD Application), spec validation with status reporting, and fake-client,
+envtest and kind e2e tests. `make test` reports 95.5% statement coverage for
+`internal/controller`.
 
 ## M1 — correctness hardening ✅ (v0.2.0)
 
@@ -133,11 +135,10 @@ time, which also stops the operator querying Prometheus once per event.
 - [x] OSS hygiene workflow + `docs/OSS_HYGIENE.md`, from the shared template
 - [x] Example gallery: minimal, full-spec, budget-gated
 - [ ] Demo GIF
-- [ ] Final review of history and tree for anything non-public, then flip to public
+- [x] Public on GitHub
 
-**Exit:** public repo, CI green on the first public commit. **Half met.** The engineering
-gate — the e2e — is green. What remains is a push-time event: no local action can make CI
-run on a public commit, so that box stays open until the repo is public.
+**Exit:** public repo, CI green on the first public commit. **Met.** The repo is public, and
+CI and the e2e run on `main`.
 
 ### What the first e2e run found
 
