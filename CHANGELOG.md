@@ -5,6 +5,7 @@ and may still change.
 
 ## Unreleased
 
+- Security: Go 1.26.12 (was 1.26.2), `golang.org/x/net` v0.65.0 and `golang.org/x/text` v0.45.0. `govulncheck ./...` reports no vulnerabilities on 2027-01-02. Rebuild the operator image to pick up the fixes.
 - A budget just under 25% is reported as 24% in the condition message and `status.budget.remainingPercent`. Before, 0.249 rounded to 25% beside a verdict that applies only below 25%. Verdicts are unchanged.
 - `spec.team` must be a valid Kubernetes label value: at most 63 characters, letters, digits, `-`, `_` and `.`, starting and ending with a letter or digit. The CRD and the Backstage form now refuse other values, and the operator reports them as `Invalid`. Before, a value such as `Payments Team` was accepted, although it is stamped as a label on every provisioned object and the API server refuses it there. Apply the new CRD to get the check at admission. The Backstage skeleton now quotes `team`, so a team such as `123` or `true` renders as a string.
 - The operator stops at startup when a namespace in `-namespace-environments` is not a DNS-1123 label, for example `Payments=prod`. Before, it started, the entry never matched, and `spec.environment` applied, so a `dev` value there relaxed the budget gate. A well-formed name of a namespace that does not exist is still accepted. Valid values behave as before.
